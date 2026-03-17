@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kuzhimandi</title>
+<link href="https://fonts.googleapis.com/css2?family=Cascadia+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0c0c0a;
+  --surface:#131311;
+  --border:#252521;
+  --border-soft:#1c1c19;
+  --text:#e4e2da;
+  --muted:#5e5c55;
+  --dim:#333330;
+  --accent:#d4a84b;
+}
+html,body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Cascadia Mono','Courier New',monospace;
+  min-height:100vh;
+  font-size:14px;
+  line-height:1.6;
+}
+body{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:3.5rem 1.5rem 6rem;
+}
+.wrap{width:100%;max-width:480px;}
+
+header{margin-bottom:3.5rem;}
+.eyebrow{font-size:10px;letter-spacing:0.22em;color:var(--muted);margin-bottom:0.5rem;}
+h1{font-size:28px;font-weight:300;letter-spacing:-0.02em;line-height:1.2;}
+h1 em{color:var(--accent);font-style:normal;}
+.sub{font-size:11px;color:var(--muted);margin-top:0.6rem;letter-spacing:0.04em;}
+
+.section-label{font-size:10px;letter-spacing:0.18em;color:var(--muted);margin-bottom:10px;display:block;}
+
+.input-row{display:flex;border:1px solid var(--border);border-radius:5px;overflow:hidden;transition:border-color 0.2s;margin-bottom:12px;}
+.input-row:focus-within{border-color:var(--dim);}
+#nameInput{flex:1;background:var(--surface);border:none;outline:none;color:var(--text);font-family:'Cascadia Mono',monospace;font-size:14px;padding:11px 14px;}
+#nameInput::placeholder{color:var(--muted);}
+.add-btn{background:var(--surface);border:none;border-left:1px solid var(--border);color:var(--muted);font-family:'Cascadia Mono',monospace;font-size:18px;padding:0 16px;cursor:pointer;transition:color 0.15s,background 0.15s;}
+.add-btn:hover{color:var(--text);background:#1b1b18;}
+
+.names-grid{display:flex;flex-wrap:wrap;gap:7px;min-height:0;margin-bottom:2.5rem;}
+.name-tag{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 13px;border:1px solid var(--border-soft);border-radius:4px;background:var(--surface);font-size:13px;color:var(--text);animation:pop 0.15s ease;}
+@keyframes pop{from{opacity:0;transform:scale(0.88);}to{opacity:1;transform:scale(1);}}
+.name-tag .x{background:none;border:none;color:var(--dim);cursor:pointer;font-size:11px;padding:0;line-height:1;transition:color 0.15s;}
+.name-tag .x:hover{color:#bf6228;}
+
+.roll-btn{
+  width:100%;padding:15px;
+  background:transparent;
+  border:1px solid var(--border);
+  color:var(--text);
+  font-family:'Cascadia Mono',monospace;
+  font-size:13px;letter-spacing:0.1em;
+  cursor:pointer;border-radius:5px;
+  transition:border-color 0.2s,color 0.2s;
+  margin-bottom:2rem;
+}
+.roll-btn:hover{border-color:var(--accent);color:var(--accent);}
+.roll-btn:active{transform:scale(0.99);}
+.arrow{display:inline-block;transition:transform 0.2s;}
+.roll-btn:hover .arrow{transform:translateX(5px);}
+
+.err{font-size:11px;color:#c05030;margin:-1.5rem 0 1.5rem;letter-spacing:0.03em;display:none;}
+
+.results{display:flex;flex-direction:column;gap:5px;}
+.result-row{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 15px;border-radius:4px;
+  background:var(--surface);border:1px solid var(--border-soft);
+  opacity:0;transform:translateY(7px);
+  transition:opacity 0.32s ease,transform 0.32s ease;
+}
+.result-row.show{opacity:1;transform:translateY(0);}
+.rank{font-size:11px;color:var(--muted);min-width:20px;}
+.rname{font-size:14px;color:var(--text);}
+
+.hint{text-align:center;font-size:10px;color:var(--muted);letter-spacing:0.1em;margin-top:1.4rem;display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">// kuzhimandi</p>
+    <h1>who gets the<br><em>chest piece?</em></h1>
+    <p class="sub">add names · roll · fate decides</p>
+  </header>
+
+  <span class="section-label">names</span>
+  <div class="input-row">
+    <input id="nameInput" type="text" placeholder="add a name..." autocomplete="off" onkeydown="if(event.key==='Enter')addName()">
+    <button class="add-btn" onclick="addName()">+</button>
+  </div>
+  <div class="names-grid" id="namesList"></div>
+
+  <p class="err" id="errMsg"></p>
+  <button class="roll-btn" onclick="roll()"><span class="arrow">→</span>&nbsp; roll</button>
+
+  <div class="results" id="results"></div>
+  <p class="hint" id="hint">roll again to reshuffle</p>
+
+</div>
+<script>
+let names = [];
+
+function addName() {
+  const inp = document.getElementById('nameInput');
+  const v = inp.value.trim();
+  const err = document.getElementById('errMsg');
+  if (!v) return;
+  if (names.map(n => n.toLowerCase()).includes(v.toLowerCase())) {
+    err.textContent = v + ' already added.';
+    err.style.display = 'block';
+    inp.value = '';
+    return;
+  }
+  err.style.display = 'none';
+  names.push(v);
+  inp.value = '';
+  renderNames();
+}
+
+function removeName(n) {
+  names = names.filter(x => x !== n);
+  renderNames();
+}
+
+function renderNames() {
+  document.getElementById('namesList').innerHTML = names.map(n =>
+    `<span class="name-tag">${n}<button class="x" onclick="removeName(${JSON.stringify(n)})">✕</button></span>`
+  ).join('');
+}
+
+function roll() {
+  const err = document.getElementById('errMsg');
+  if (names.length < 2) {
+    err.textContent = 'add at least two names.';
+    err.style.display = 'block';
+    return;
+  }
+  err.style.display = 'none';
+
+  const shuffled = [...names].sort(() => Math.random() - 0.5);
+  const container = document.getElementById('results');
+  container.innerHTML = '';
+
+  shuffled.forEach((name, i) => {
+    const div = document.createElement('div');
+    div.className = 'result-row';
+    div.innerHTML = `<span class="rank">${i + 1}.</span><span class="rname">${name}</span>`;
+    container.appendChild(div);
+    setTimeout(() => div.classList.add('show'), i * 75 + 40);
+  });
+
+  document.getElementById('hint').style.display = 'block';
+}
+</script>
+</body>
+</html>
